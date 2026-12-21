@@ -272,7 +272,7 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
 {
   let word2 = function(tok, n, el) {
     var _a;
-    hush();
+    pauseStory();
     const k = tok.toLowerCase().replace(/’/g, "'"), b = WF[k] || WF[k.replace(/'s$/, "")];
     const base = b || k, t = b ? WD[b].t : GL[k] || GL[k.replace(/'s$/, "")] || GL[tok.toLocaleLowerCase("tr")] || "";
     const target = b && isT(b, n), form = b && b !== k ? ` <span class="s sm">${esc(b)}</span>` : "";
@@ -284,7 +284,7 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
       openSheet(top + `<div class="row">${SND(tok)}${S.c.fast ? "" : `<button class="tq" data-a="show">Anlamını göster</button>`}</div><div class="st" id="ans" ${S.c.fast ? "" : "hidden"}>${ans}${btn}</div>${S.c.fast ? "" : '<p class="s sm" id="try">Önce hatırlamaya çalış.</p>'}`, el);
     } else openSheet(top + ans + `<div class="row">${SND(tok)}${own ? "" : ((_a = K(base)) == null ? void 0 : _a.g) ? '<span class="ok">Kartlarında var</span>' : `<button data-a="unk" data-w="${esc(base)}">Kartlarıma ekle</button>`}</div>`, el);
   }, sent2 = function(s, i, el) {
-    hush();
+    pauseStory();
     mark(i);
     const a = PP(s).flat()[i];
     openSheet(`<div class="row"><span style="font:600 19px/1.45 Literata,Georgia,serif;flex:1" lang="en">${esc(a[0])}</span>${X}</div><dl><div><dt>Türkçesi</dt><dd>${esc(a[1])}</dd></div><div><dt>Yapı</dt><dd>${esc(a[2])}</dd></div>${a[3] ? `<div><dt>Neden böyle</dt><dd>${esc(a[3])}</dd></div>` : ""}</dl><div class="row">${SND(a[0])}</div>`, el);
@@ -347,7 +347,15 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
     sheet.hidden = true;
     back = null;
     let v = view || "ana";
-    const m = v.match(/^([htp])(\d+)$/);
+    let m = v.match(/^([htp])(\d+)$/);
+    if (!S.on && m) {
+      try {
+        history.replaceState(null, "", location.pathname + location.search);
+      } catch (e) {
+      }
+      m = null;
+      v = "basla";
+    }
     if (!S.on && !m && !["kayitvar", "tarama", "mit", "mod"].includes(v)) v = "basla";
     else if (S.on && ["basla", "kayitvar"].includes(v)) v = "ana";
     cur = v;
@@ -496,8 +504,24 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
     }
     for (const x of P) await synSay(x.t, x.q);
   };
+  let RES = null, posI = 0, lis = 0, AUTO = 0;
+  const pauseStory = () => {
+    if (play && lis) {
+      RES = { c: cur, i: posI };
+      AUTO = 1;
+    }
+    hush();
+  };
+  const PL = () => {
+    const b = $("#play"), z = $("#play0");
+    if (!b) return;
+    const r = !play && RES && RES.c === cur;
+    b.textContent = play ? "Durdur" : r ? "Devam et" : "Dinle";
+    if (z) z.hidden = !r;
+  };
   const hush = () => {
     play = 0;
+    lis = 0;
     try {
       AU && AU.pause();
     } catch (e) {
@@ -512,8 +536,7 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
     } catch (e) {
     }
     mark(-1);
-    const b = $("#play");
-    if (b) b.textContent = "Dinle";
+    PL();
   };
   const say = async (t) => {
     hush();
@@ -541,6 +564,7 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
     }
   };
   const mark = (i) => {
+    if (i >= 0 && play) posI = i;
     document.querySelectorAll(".txt-en .on").forEach((e2) => e2.classList.remove("on"));
     if (i < 0) return;
     const e = $(`.txt-en [data-s="${i}"]`);
@@ -674,7 +698,10 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
       }
     };
     AU.onended = () => {
-      if (play === id) hush();
+      if (play === id) {
+        if (only == null) RES = null;
+        hush();
+      }
     };
     if (only != null) mark(only);
     else mark(i);
@@ -687,21 +714,34 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
       return false;
     }
   }
-  async function listen(s) {
+  async function listen(s, from) {
     if (play) {
+      RES = { c: cur, i: posI };
       hush();
       return;
     }
+    AUTO = 0;
+    const st2 = from === 0 ? 0 : RES && RES.c === cur ? RES.i : null;
+    RES = null;
+    const z = $("#play0");
+    if (z) z.hidden = true;
     {
       const T = sesT(s);
       if (T) {
         const all2 = PP(s).flat();
-        let i2 = topS();
-        if (i2 >= all2.length - 2) i2 = 0;
-        if (T.length === all2.length && await playRec(s, T, i2)) return;
+        let i2 = st2 != null ? st2 : topS();
+        if (st2 == null && i2 >= all2.length - 2) i2 = 0;
+        lis = 0;
+        if (T.length === all2.length) {
+          const p = playRec(s, T, i2);
+          lis = 1;
+          if (await p) return;
+          lis = 0;
+        }
       }
     }
     const id = play = Date.now();
+    lis = 1;
     $("#play").textContent = "Durdur";
     const all = PP(s).flat(), ends = /* @__PURE__ */ new Set();
     let c = 0;
@@ -709,8 +749,8 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
       c += p.length;
       ends.add(c - 1);
     });
-    let i = topS();
-    if (i >= all.length - 2) i = 0;
+    let i = st2 != null ? st2 : topS();
+    if (st2 == null && i >= all.length - 2) i = 0;
     try {
       for (; i < all.length && play === id; i++) {
         mark(i);
@@ -720,7 +760,10 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
     } catch (e) {
       if (play === id && !["canceled", "interrupted"].includes(e == null ? void 0 : e.error) && !/stop|cancel|replac/i.test((e == null ? void 0 : e.code) || "")) msg("Ses durdu. Yeniden denemek için Dinle düğmesine bas.");
     }
-    if (play === id) hush();
+    if (play === id) {
+      RES = null;
+      hush();
+    }
   }
   const topS = () => {
     let r = 0;
@@ -739,6 +782,10 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
     sheet.hidden = true;
     sheet.innerHTML = "";
     mark(-1);
+    if (AUTO) {
+      AUTO = 0;
+      if (RES && RES.c === cur && /^h\d+$/.test(cur)) setTimeout(() => listen(SS[cur.slice(1) - 1]), 150);
+    }
     (_a = back == null ? void 0 : back.focus) == null ? void 0 : _a.call(back, { preventScroll: true });
     back = null;
   };
@@ -824,7 +871,7 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
   const V = {
     basla() {
       app.innerHTML = `<section class="hero"><div class="in"><div class="tx"><h1>Mitlerle İngilizce</h1><p>Türk, Yunan ve İskandinav mitlerinden 36 kısa hikâye. Hikâye bitince yeni kelimeleri sorar, sonraki hikâyelerde yeniden karşına çıkarır.</p></div><div class="pic">${ART[1]}</div></div></section>
- <div class="w n st"><h2>Nasıl başlamak istersin?</h2><button class="go big2" data-a="fresh">Kaydım yok<span>İlk kez kullanıyorum. Önce bildiğim kelimeleri işaretlerim, sonra mitolojimi seçerim.</span></button><button class="big2" data-go="kayitvar">Kaydım var<span>Daha önce kullandım. Kaldığım yerden devam ederim ya da baştan başlarım.</span></button></div>`;
+ <div class="w n st"><h2>Nasıl başlamak istersin?</h2><button class="go big2" data-a="fresh">Kaydım yok<span>İlk kez kullanıyorum. Önce bildiğim kelimeleri işaretlerim, sonra mitolojimi seçerim.</span></button><div id="yeni" class="gr st" hidden><p><b>Bu cihazda önceki bir ilerleme var.</b> “Kaydım yok” ile yeni başlarsan o ilerleme silinir. Korumak istiyorsan “Kaydım var”ı seç.</p><div class="row"><button class="go" data-a="fresh" data-ok="1">Sil ve yeni başla</button><button data-go="kayitvar">Kaydım var</button></div></div><button class="big2" data-go="kayitvar">Kaydım var<span>Daha önce kullandım. Kaldığım yerden devam ederim ya da baştan başlarım.</span></button></div>`;
     },
     kayitvar() {
       app.innerHTML = `<div class="w n st"><button data-go="basla" style="justify-self:start">Geri</button><h1>Kaydım var</h1><p>Nasıl devam etmek istersin?</p>
@@ -844,7 +891,7 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
     },
     ana() {
       const s = nextS(), d = due().length, show3 = s || OF(S.c.p)[0], p = H(show3.n).p, tot = PP(show3).flat().length;
-      app.innerHTML = `<section class="hero"><div class="in"><div class="tx"><span class="sm">${s ? `${PK[S.c.p][1]} · ${loc(s.n)}. hikâye · ${esc(s.src)}` : `${PK[S.c.p][1]}: 12 hikâyenin hepsi bitti`}</span><h1 lang="en">${esc(show3.en)}</h1><p>${esc(show3.tr)}</p><button class="go" data-go="h${show3.n}">${!s ? "Baştan oku" : p > 2 ? `Kaldığın yerden devam et (%${Math.round(p / tot * 100)})` : "Okumaya başla"}</button></div><div class="pic">${ART[show3.n - 1]}</div></div></section>
+      app.innerHTML = `<section class="hero"><div class="in"><div class="tx"><span class="sm">${s ? `${PK[S.c.p][1]} · ${loc(s.n)}. hikâye · ${esc(s.src)}` : `${PK[S.c.p][1]}: 12 hikâyenin hepsi bitti`}</span><h1 lang="en">${esc(show3.en)}</h1><p>${esc(show3.tr)}</p><button class="go" data-go="h${show3.n}">${!s ? "Baştan oku" : p > 2 ? `Kaldığın yerden devam et (%${Math.round(p / tot * 100)})` : "Okumaya başla"}</button>${!s ? '<button data-a="restart">Baştan başla</button><span class="sm">Okunanlar sıfırlanır, bildiğin kelimeler korunur.</span>' : ""}</div><div class="pic">${ART[show3.n - 1]}</div></div></section>
  <section class="due"><div class="w"><span>${d ? `<b>${d} kart</b> tekrar bekliyor` : "Bugün bekleyen kart yok"}</span>${d ? '<button class="tq" data-go="kart">Kartlara geç</button>' : ""}</div></section>
  <div class="w st"><h2>Hikâyeni seç</h2>${tabs()}<p class="s">İstediğin hikâyeden başlayabilirsin. Sırayla okursan eski kelimeler yeniden karşına çıkar, gramer de kolaydan zora gider.</p><div class="list">${OF(S.c.p).map((s2) => `<button class="it" data-go="h${s2.n}">${ART[s2.n - 1]}<span><b lang="en">${loc(s2.n)}. ${esc(s2.en)}</b><span class="sm">${esc(s2.tr)}</span><span class="s sm">${esc(s2.g)}</span>${H(s2.n).d ? '<span class="ok sm">Okundu ✓</span>' : ""}</span></button>`).join("")}</div><p class="s sm">Hikâyeler mit, destan ve efsanelerin kısaltılmış, kolay İngilizceyle yeniden anlatımlarıdır. Bu anlatıların birçok farklı söylenişi vardır.</p></div>`;
     },
@@ -853,7 +900,7 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
       let i = 0;
       const app0 = (n2) => loc(n2) > 1 || SS.some((x) => x.n !== n2 && H(x.n).d);
       const tok = (t) => toks2(t, n);
-      app.innerHTML = `<article class="read"><div class="pic">${ART[n - 1]}</div><div class="bar"><div class="w n"><button data-go="ana">Geri</button><span class="row"><button class="snd tq" id="play" data-a="play">Dinle</button><button class="nosnd" data-a="nosnd">Ses yok</button><button data-a="fs" data-d="-1" aria-label="Yazıyı küçült">A−</button><button data-a="fs" data-d="1" aria-label="Yazıyı büyüt">A+</button></span></div></div>
+      app.innerHTML = `<article class="read"><div class="pic">${ART[n - 1]}</div><div class="bar"><div class="w n"><button data-go="ana">Geri</button><span class="row"><button class="snd tq" id="play" data-a="play">Dinle</button><button class="snd" id="play0" data-a="play0" hidden>Baştan dinle</button><button class="nosnd" data-a="nosnd">Ses yok</button><button data-a="fs" data-d="-1" aria-label="Yazıyı küçült">A−</button><button data-a="fs" data-d="1" aria-label="Yazıyı büyüt">A+</button></span></div></div>
  <div class="w n st"><div class="chap"><span class="cno">${loc(n)}. Bölüm</span><h1 lang="en">${esc(s.en)}</h1><span class="orn" aria-hidden="true">❦</span><p class="s">${esc(s.tr)} · ${esc(s.src)}</p></div><div class="gr nokid"><b>${s.w.length ? "Bu hikâyenin grameri: " : ""}${esc(s.g)}</b><p>${esc(s.gx)}</p></div>
  <div class="tabs lgt" role="group" aria-label="Dil">${[["en", "İngilizce"], ["iki", "İkisi"], ["tr", "Türkçe"]].map(([k, t]) => `<button data-lg="${k}" aria-pressed="${(S.c.lg || "en") === k}">${t}</button>`).join("")}</div><div class="txt-tr">${PP(s).map((p2) => `<p>${p2.map((a) => esc(a[1])).join(" ")}</p>`).join("")}</div>
  <div class="key">${s.w.length ? '<span><b class="y">kelime</b> yeni</span>' : ""}${app0(n) ? '<span><b class="e">kelime</b> önceki hikâyelerden</span>' : ""}<span><b>?</b> cümlenin Türkçesi ve grameri (dolu olanlarda açıklama da var)</span></div>
@@ -991,18 +1038,21 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
       draw();
     },
     tarama() {
-      const ob = !S.on, L = (ob ? SS : OF(S.c.p)).flatMap((s) => s.w.map((w) => w.f[0])).filter((w) => !K(w)), hist = [];
+      const ob = !S.on, all = !ob && (tarama.all || !OF(S.c.p).some((s) => s.w.some((w) => !K(w.f[0])))), L = (ob ? SS : OF(S.c.p)).flatMap((s) => s.w.map((w) => w.f[0])).filter((w) => all || !K(w)), hist = [], prev = {};
+      tarama.all = 0;
       let i = 0;
       const draw = () => {
         const w = L[i];
-        app.innerHTML = w ? `<div class="w n st"><div class="row"><h2>Kelime taraması</h2><span class="s x">${L.length - i} kaldı</span></div><div class="prog"><i style="width:${i / L.length * 100}%"></i></div>${ob ? "<p><b>1. adım:</b> Bildiğin kelimeleri işaretle. Bütün kelimeleri bitirmek zorunda değilsin.</p>" : ""}<p class="s">Anlamını hemen söyleyebiliyorsan “Biliyorum” de. Bildiklerin kartlarda sorulmaz. İstediğin zaman bırakabilirsin.</p><div class="kart"><span class="big" lang="en">${esc(w)}</span><span id="tt" style="font-size:20px;font-weight:700" hidden>${esc(tr(w))}</span><span class="row" style="justify-content:center"><button class="snd" data-a="say" data-t="${esc(w)}">Sesli oku</button><button data-a="peek">Türkçesine bak</button></span></div><div class="two"><button data-a="sn">Bilmiyorum</button><button class="go" data-a="sy">Biliyorum</button></div><div class="row"><button class="txt" data-a="undo" ${hist.length ? "" : "hidden"}>Son cevabı geri al</button><button class="txt x" data-go="${ob ? "mit" : "ana"}">${ob ? "Yeter, mitolojimi seçeyim" : "Sonra devam ederim"}</button></div></div>` : `<div class="w n st"><h1>Tarama tamam</h1><p>${ob ? "" : PK[S.c.p][1] + ": "}${Object.keys(WD).filter((w2) => {
+        app.innerHTML = w ? `<div class="w n st"><div class="row"><h2>Kelime taraması</h2><span class="s x">${L.length - i} kaldı</span></div><div class="prog"><i style="width:${i / L.length * 100}%"></i></div>${ob ? "<p><b>1. adım:</b> Bildiğin kelimeleri işaretle. Bütün kelimeleri bitirmek zorunda değilsin.</p>" : ""}<p class="s">Anlamını hemen söyleyebiliyorsan “Biliyorum” de. Bildiklerin kartlarda sorulmaz. İstediğin zaman bırakabilirsin.</p><div class="kart"><span class="big" lang="en">${esc(w)}</span>${all && K(w) ? `<span class="s sm">Şu an: ${K(w).s === "b" ? "biliyorum" : "kartlarda çalışıyorum"}</span>` : ""}<span id="tt" style="font-size:20px;font-weight:700" hidden>${esc(tr(w))}</span><span class="row" style="justify-content:center"><button class="snd" data-a="say" data-t="${esc(w)}">Sesli oku</button><button data-a="peek">Türkçesine bak</button></span></div><div class="two"><button data-a="sn">Bilmiyorum</button><button class="go" data-a="sy">Biliyorum</button></div><div class="row"><button class="txt" data-a="undo" ${hist.length ? "" : "hidden"}>Son cevabı geri al</button><button class="txt x" data-go="${ob ? "mit" : "ana"}">${ob ? "Yeter, mitolojimi seçeyim" : "Sonra devam ederim"}</button></div></div>` : `<div class="w n st"><h1>Tarama tamam</h1><p>${ob ? "" : PK[S.c.p][1] + ": "}${Object.keys(WD).filter((w2) => {
           var _a;
           return (ob || pk(WD[w2].n) === S.c.p) && ((_a = K(w2)) == null ? void 0 : _a.s) === "b";
         }).length} kelimeyi biliyorsun, ${Object.keys(WD).filter((w2) => (ob || pk(WD[w2].n) === S.c.p) && K(w2) && K(w2).s !== "b").length} kelime çalışacaksın.</p><div class="row"><button class="go" data-go="${ob ? "mit" : nextS() ? "h" + nextS().n : "ana"}">${ob ? "Mitolojimi seç" : "Okumaya geç"}</button>${hist.length ? '<button data-a="undo">Son cevabı geri al</button>' : ""}</div></div>`;
       };
       tarama.a = (y) => {
-        putK(L[i], { s: y ? "b" : "y" });
-        hist.push(L[i]);
+        const w = L[i];
+        prev[w] = K(w) ? { ...K(w) } : null;
+        putK(w, { s: y ? "b" : "y" });
+        hist.push(w);
         i++;
         hush();
         draw();
@@ -1010,7 +1060,8 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
       tarama.undo = () => {
         const w = hist.pop();
         if (w) {
-          delete S.k[w];
+          if (prev[w]) S.k[w] = prev[w];
+          else delete S.k[w];
           save();
           i--;
           draw();
@@ -1026,7 +1077,7 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
         var _a;
         return F === "hep" || (F === "zor" ? ((_a = K(w)) == null ? void 0 : _a.m) > 0 : st2(w) === F);
       });
-      app.innerHTML = `<div class="w st"><h1>Kelimeler</h1>${tabs()}<div class="num"><span><b>${cnt("bil")}</b>biliyorum</span><span><b>${cnt("cal")}</b>kartlarda çalışıyorum</span><span><b>${cnt("yeni")}</b>sırada</span><span><b>${OF(S.c.p).filter((s) => H(s.n).d).length}/12</b>hikâye okundu</span></div><div class="row"><label for="flt">Göster</label><select id="flt">${[["hep", "Hepsi"], ["cal", "Kartlarımda"], ["zor", "Takıldıklarım"], ["yeni", "Sırada"], ["bil", "Bildiklerim"]].map(([v, t]) => `<option value="${v}" ${v === F ? "selected" : ""}>${t}</option>`).join("")}</select>${OF(S.c.p).some((s) => s.w.some((w) => !K(w.f[0]))) ? '<button class="tq" data-go="tarama">Kelime taraması</button>' : ""}</div>${L.length ? `<div class="ws">${L.map((w) => `<button data-word="${esc(w)}"><b lang="en">${esc(w)}</b><span class="s" style="text-align:end">${esc(tr(w))}</span></button>`).join("")}</div>` : '<p class="s">Bu listede kelime yok.</p>'}</div>`;
+      app.innerHTML = `<div class="w st"><h1>Kelimeler</h1>${tabs()}<div class="num"><span><b>${cnt("bil")}</b>biliyorum</span><span><b>${cnt("cal")}</b>kartlarda çalışıyorum</span><span><b>${cnt("yeni")}</b>sırada</span><span><b>${OF(S.c.p).filter((s) => H(s.n).d).length}/12</b>hikâye okundu</span></div><div class="row"><label for="flt">Göster</label><select id="flt">${[["hep", "Hepsi"], ["cal", "Kartlarımda"], ["zor", "Takıldıklarım"], ["yeni", "Sırada"], ["bil", "Bildiklerim"]].map(([v, t]) => `<option value="${v}" ${v === F ? "selected" : ""}>${t}</option>`).join("")}</select>${OF(S.c.p).some((s) => s.w.some((w) => !K(w.f[0]))) ? '<button class="tq" data-go="tarama">Kelime taraması</button>' : '<button class="tq" data-a="retara">Kelimeleri yeniden işaretle</button>'}</div>${L.length ? `<div class="ws">${L.map((w) => `<button data-word="${esc(w)}"><b lang="en">${esc(w)}</b><span class="s" style="text-align:end">${esc(tr(w))}</span></button>`).join("")}</div>` : '<p class="s">Bu listede kelime yok.</p>'}</div>`;
     },
     kayit() {
       app.innerHTML = `<div class="w n st"><h1>Kayıt</h1><p>${dbOn ? "İlerlemen Claude hesabına kaydediliyor, başka cihazda da aynı hesapla açınca kaldığın yerden devam edersin." : "İlerlemen bu cihazda kendiliğinden tutulur."} Başka bir cihaza geçerken bu metni kopyalayıp kendine gönder, orada yapıştır.</p>${stored ? "" : '<p class="gr"><b>Bu tarayıcı kayıt tutmaya izin vermiyor.</b> Çıkmadan önce kaydını kopyala.</p>'}<label for="rec"><b>Kaydım</b></label><textarea id="rec" readonly>${esc(toText())}</textarea><div class="row"><button class="go" data-a="copy">Kaydı kopyala</button><button class="dl" data-a="dl" ${DL ? "" : "hidden"}>Dosya olarak indir</button></div>
@@ -1068,7 +1119,7 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
  <h3>Okuma rengi</h3>${sw("rt", RT, RT.findIndex((x) => x[2] === S.c.rt))}
  <h3>Yeni kelime rengi</h3>${sw("cy", CY, S.c.cy)}<h3>Önceki kelime rengi</h3>${sw("ce", CE, S.c.ce)}
  <div class="prev txt-en" lang="en"><p style="margin:0">Long ago, people used to live in <i class="y">cold</i> caves, and the <i class="e">wolf</i> was their friend.</p></div></section>
- <section class="card st"><h2>Kelimeler</h2><label class="c"><input type="checkbox" id="fast" ${S.c.fast ? "checked" : ""}><span>Renkli kelimelerde anlamı hemen göster</span></label></section></div>`;
+ <section class="card st"><h2>Kelimeler</h2><label class="c"><input type="checkbox" id="fast" ${S.c.fast ? "checked" : ""}><span>Renkli kelimelerde anlamı hemen göster</span></label><button class="tq" data-a="retara" style="justify-self:start">Kelimeleri yeniden işaretle</button><p class="s sm">Bu mitolojinin kelimelerini baştan gözden geçirirsin. Daha önce “biliyorum” dediklerini de değiştirebilirsin.</p></section><section class="card st" id="hesap"><h2>Hesap ve ilerleme</h2><button data-a="cikis" style="justify-self:start">Çıkış yap</button><p class="s sm">Açılış ekranına dönersin. İlerlemen bu cihazda saklı kalır, “Kaydım var”ı seçince kaldığın yerden devam edersin.</p><h3>Baştan başla</h3><p class="s sm">Okuduğun hikâyeler sıfırlanır, ilk hikâyeden başlarsın. Bildiğin kelimeler korunur.</p><label class="c"><input type="checkbox" id="kw"><span>Bildiğim kelimeleri de sıfırla</span></label><button data-a="restart" style="justify-self:start">Baştan başla</button></section></div>`;
   };
   const { test, kart, tarama, kelime } = V;
   let cur = "";
@@ -1217,6 +1268,13 @@ First check the newest learner message. Ignore punctuation and capital letters, 
       if (cur === "kelime") kelime();
     },
     play: () => listen(SS[cur.slice(1) - 1]),
+    play0: () => {
+      if (play) {
+        RES = null;
+        hush();
+      }
+      listen(SS[cur.slice(1) - 1], 0);
+    },
     fs(b) {
       S.c.fs = Math.max(16, Math.min(28, S.c.fs + 2 * b.dataset.d));
       save();
@@ -1242,9 +1300,41 @@ First check the newest learner message. Ignore punctuation and capital letters, 
     peek() {
       $("#tt").hidden = false;
     },
-    fresh() {
+    fresh(b) {
+      const has = Object.keys(S.h).length || Object.keys(S.k).length;
+      if (has && !(b && b.dataset.ok)) {
+        const e = $("#yeni");
+        if (e) {
+          e.hidden = false;
+          e.scrollIntoView({ block: "center" });
+        }
+        return;
+      }
+      if (has) {
+        const c = S.c;
+        S = blank();
+        S.c.fs = c.fs;
+        S.c.vm = c.vm;
+        S.c.an = c.an;
+        S.c.mz = c.mz;
+        S.c.rt = c.rt;
+        S.c.cy = c.cy;
+        S.c.ce = c.ce;
+        save();
+      }
       MN = "tarama";
       go2("mod");
+    },
+    cikis() {
+      hush();
+      S.on = 0;
+      save();
+      go2("basla");
+      msg("Çıkış yaptın. İlerlemen bu cihazda saklı.");
+    },
+    retara() {
+      tarama.all = 1;
+      go2("tarama");
     },
     restart() {
       var _a, _b;
@@ -1264,7 +1354,12 @@ First check the newest learner message. Ignore punctuation and capital letters, 
       if (t) {
         const n = fromText2(t);
         if (n < 0) return msg("Bu metin bir kayıt değil. İlk satırıyla birlikte tamamını yapıştır.");
-        if (n) return go2("ana"), msg("Kayıt eklendi.");
+        if (n) return S.on = 1, save(), go2("ana"), msg("Kayıt eklendi.");
+      }
+      if (Object.keys(S.h).length) {
+        S.on = 1;
+        save();
+        return go2("ana");
       }
       go2("mit");
     },
