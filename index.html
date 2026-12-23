@@ -111,6 +111,7 @@ body[data-rt=k]{color-scheme:dark;--bg:#000;--ink:#fff;--soft:#d8d8d8;--line:#55
 .kart.kid .kpic svg{display:block;width:100%;height:150px}
 .kart.kid .big{font-family:Literata,Georgia,serif;font-size:clamp(38px,11vw,56px);color:#c2410c}
 .kart.kid .ans{font:700 26px/1.2 Figtree,sans-serif;color:#0b6268;background:#e0f5ef;padding:6px 16px;border-radius:999px}
+.vp{display:block;font-size:15px;line-height:1.55;font-weight:500;opacity:.85;margin:6px 0 2px;text-align:center}.vp b{font-weight:700}#tt .vp{font-size:15px}
 .kart.kid .sm{font-weight:700;font-size:17px}
 .kart.kid .snd{background:#fff;color:#3b2a1a;border:2px solid #f0a830}
 .kk .two button,.kk>.tq{font-size:19px;border-radius:999px;min-height:56px}
@@ -270,14 +271,68 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
 </script>
 <script>
 {
-  let word2 = function(tok, n, el) {
+  let vform2 = function(k, b, el) {
+    if (k === b) return null;
+    const tr2 = WD[b] && WD[b].t || "";
+    if (!/m[ae]k\b/.test(tr2)) return null;
+    let prev = [];
+    try {
+      const sx = el && el.closest("[data-s]");
+      if (sx) {
+        const ws = [...sx.querySelectorAll("i")];
+        const i = ws.indexOf(el);
+        prev = ws.slice(Math.max(0, i - 3), i).map((x) => x.textContent.toLowerCase().replace(/’/g, "'")).reverse();
+      }
+    } catch (e) {
+    }
+    const p = prev.find((w) => !["not", "never", "already", "just", "also", "all", "always", "finally", "suddenly", "then", "quickly", "slowly", "completely"].includes(w)) || "";
+    const det = ["a", "an", "the", "his", "her", "its", "their", "my", "your", "our", "this", "that"].includes(prev[0] || "");
+    let kind;
+    if (/ing$/.test(k) && !b.endsWith("ing")) kind = det ? null : ["was", "were"].includes(p) ? "ingd" : ["is", "are", "am", "'m", "'re", "be", "been"].includes(p) ? "ing" : "inga";
+    else if (k === b + "s" || k === b + "es" || k === b.slice(0, -1) + "ies") kind = det ? null : "s";
+    else if (/ed$/.test(k) || V2.has(k) || V3.has(k) || VB.has(k)) {
+      if (det && !V3.has(k) && !/ed$/.test(k)) return null;
+      if (["was", "were", "got"].includes(p)) kind = "pp";
+      else if (["is", "are", "am", "be", "been", "being", "get", "gets", "'s", "'re"].includes(p)) kind = "pres";
+      else if (["had", "'d"].includes(p)) kind = "perf";
+      else if (["has", "have", "'ve"].includes(p)) kind = "pp2";
+      else if (det || V3.has(k)) kind = "pres";
+      else kind = "past";
+    }
+    if (!kind) return null;
+    const out = vconj2(tr2, kind);
+    return out.length ? { t: out.join(", "), n: `${b} → ${k}: ${VF[kind][1]} · sözlükte: ${tr2}` } : null;
+  }, vconj2 = function(tr2, kind, max = 2) {
+    const ss = tr2.split(/[;,]/).map((x) => x.trim().replace(/\s*\(.*?\)\s*/g, "")).filter((x) => /m[ae]k$/.test(x)).map((x) => x.slice(0, -3));
+    const pas = kind === "pp" || kind === "pres";
+    const use = pas && ss.some((x) => !/n$/.test(x)) ? ss.filter((x) => !/n$/.test(x)) : ss;
+    return [...new Set(use.map(VF[kind][0]))].slice(0, max);
+  }, vparts2 = function(w) {
+    var _a;
+    const d = WD[w];
+    if (!d || !/m[ae]k\b/.test(d.t)) return "";
+    const f = ((_a = (SS.find((s) => s.n === d.n) || { w: [] }).w.find((x) => x.f[0] === w)) == null ? void 0 : _a.f) || [];
+    const v2 = f.find((x) => V2.has(x) || VB.has(x)) || f.find((x) => /ed$/.test(x)), v3 = f.find((x) => V3.has(x));
+    if (!v2 && !v3) return "";
+    const r = [];
+    if (v2) {
+      const p = vconj2(d.t, "past");
+      if (p.length) r.push(`<b lang="en">${esc(v2)}</b> → ${esc(p.join(", "))}`);
+    }
+    if (v3 || v2 && (/ed$/.test(v2) || VB.has(v2))) {
+      const x = v3 || v2, a = vconj2(d.t, "pres", 1), b = vconj2(d.t, "pp2", 1);
+      if (a.length) r.push(`<b lang="en">${esc(x)}</b> → ${esc(a[0])} / ${esc(b[0])}`);
+    }
+    return r.length ? `<span class="vp">${r.join("<br>")}</span>` : "";
+  }, word2 = function(tok, n, el) {
     var _a;
     pauseStory();
     const k = tok.toLowerCase().replace(/’/g, "'"), b = WF[k] || WF[k.replace(/'s$/, "")];
     const base = b || k, t = b ? b !== k && FG.has(k) && GL[k] || WD[b].t : GL[k] || GL[k.replace(/'s$/, "")] || GL[tok.toLocaleLowerCase("tr")] || "";
     const target = b && isT(b, n), form = b && b !== k ? ` <span class="s sm">${esc(b)}</span>` : "";
     const top = `<div class="row"><span class="big" lang="en">${esc(tok)}</span>${form}${X}</div>`;
-    const ans = `<p style="font-size:20px;font-weight:600">${esc(t || "Sözlükte karşılığı yok.")}</p>`;
+    const vf = b && vform2(k, b, el);
+    const ans = vf ? `<p style="font-size:20px;font-weight:600;margin-bottom:.2em">${esc(vf.t)} <span lang="en">(${esc(b)})</span></p><p class="s sm" style="margin-top:0"><b lang="en">${esc(b)}</b> = ${esc(WD[b].t)}<br><b lang="en">${esc(k)}</b> = ${esc(vf.t)} <span>(${esc(vf.n.split(" · ")[0].split(": ")[1])})</span></p>` : `<p style="font-size:20px;font-weight:600">${esc(t || "Sözlükte karşılığı yok.")}</p>${b && b === k ? vparts2(b) : ""}`;
     const own = !t || t === "özel ad";
     if (target) {
       const btn = `<div class="two"><button data-a="knew" data-w="${b}">Biliyordum</button><button class="go" data-a="unk" data-w="${b}">Bilmiyordum</button></div>`;
@@ -386,7 +441,7 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
       msg("Kayıt eklendi.");
     }
   };
-  var word = word2, sent = sent2, fromText = fromText2, seen = seen2, hits = hits2, go = go2, show = show2, load = load2;
+  var vform = vform2, vconj = vconj2, vparts = vparts2, word = word2, sent = sent2, fromText = fromText2, seen = seen2, hits = hits2, go = go2, show = show2, load = load2;
   const { s: SS, g: GL } = window.PAKET, ART = window.ART, SCN = window.SCN || {}, $ = (q) => document.querySelector(q), app = $("#app"), sheet = $("#sheet");
   const SCX = (n) => S.c.cm && window.SCK && SCK[n] ? SCK[n] : SCN[n];
   let MN = "tarama";
@@ -892,6 +947,29 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
     (_a = sheet.querySelector("button")) == null ? void 0 : _a.focus({ preventScroll: true });
   };
   const X = '<button data-a="close" class="x">Kapat</button>', SND = (t) => `<button class="snd" data-a="say" data-t="${esc(t)}">Sesli oku</button>`;
+  const V3 = /* @__PURE__ */ new Set(["hidden", "thrown", "stolen", "bitten", "frozen", "shaken", "sunk", "risen"]), V2 = /* @__PURE__ */ new Set(["hid", "threw", "stole", "bit", "froze", "shook", "sank", "rose", "shone"]), VB = /* @__PURE__ */ new Set(["shot", "hung", "led"]);
+  const TV = "aeıioöuü", lv = (s) => {
+    for (let i = s.length - 1; i >= 0; i--) if (TV.includes(s[i])) return s[i];
+    return "a";
+  }, h4 = (s) => ({ a: "ı", ı: "ı", o: "u", u: "u", e: "i", i: "i", ö: "ü", ü: "ü" })[lv(s)], h2 = (s) => "aıou".includes(lv(s)) ? "a" : "e", isV = (c) => TV.includes(c);
+  const soft = (s) => /(^| )(et|git|tat|güt)$/.test(s) ? s.slice(0, -1) + "d" : s;
+  const TC = {
+    past: (s) => s + ("fstkçşhp".includes(s.slice(-1)) ? "t" : "d") + h4(s),
+    mis: (s) => s + "m" + h4(s) + "ş",
+    misti: (s) => TC.mis(s) + "t" + h4(s),
+    pas: (s) => {
+      const x = isV(s.slice(-1)) ? s + "n" : s.endsWith("l") ? soft(s) + h4(s) + "n" : soft(s) + h4(s) + "l";
+      return x;
+    },
+    yor: (s) => isV(s.slice(-1)) ? "ae".includes(s.slice(-1)) ? ((t) => t + h4(t) + "yor")(s.slice(0, -1)) : s + "yor" : soft(s) + h4(s) + "yor",
+    arak: (s) => isV(s.slice(-1)) ? s + "y" + h2(s) + "r" + h2(s) + "k" : soft(s) + h2(s) + "r" + h2(s) + "k",
+    aor: (s) => {
+      if (isV(s.slice(-1))) return s + "r";
+      const w = s.split(" ").pop(), one = [...w].filter(isV).length === 1, ir = ["al", "bil", "bul", "dur", "gel", "gör", "kal", "ol", "öl", "san", "var", "ver", "vur", "sar"].includes(w);
+      return soft(s) + (one && !ir ? h2(s) : h4(s)) + "r";
+    }
+  };
+  const VF = { past: [(s) => TC.past(s), "geçmiş zaman"], pp: [(s) => TC.pas(s) + "d" + h4(TC.pas(s)), "edilgen, geçmiş zaman"], pres: [(s) => TC.mis(TC.pas(s)), "edilgen (yapılmış hâli)"], perf: [(s) => TC.misti(s), "had + 3. hal: -mıştı"], pp2: [(s) => TC.mis(s), "have/has + 3. hal: -mış"], ing: [(s) => TC.yor(s), "-ing: şu an yapılan iş"], ingd: [(s) => TC.yor(s) + "du", "was/were + -ing: -ıyordu"], inga: [(s) => TC.arak(s), "-ing: yaparak / yapan"], s: [(s) => TC.aor(s), "-s: he/she/it ile geniş zaman"] };
   const FG = /* @__PURE__ */ new Set(["carefully", "completely"]);
   const DUR = { b: "biliyor", y: "bilmiyor", g: "goruldu" }, DUB = { biliyor: "b", bilmiyor: "y", goruldu: "g" };
   const PK_ = () => S.c.cm ? "pc" : "p";
@@ -1110,10 +1188,10 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
               if (sc[k]) pic = sc[k];
             }
           }
-          app.innerHTML = `<div class="w n st kk"><div class="row"><h2>Kelime kartları</h2><span class="stars" aria-label="${done} yıldız">${"⭐".repeat(Math.min(done, 10))}${done > 10 ? " +" + (done - 10) : ""}</span></div><div class="prog"><i style="width:${done / tot * 100}%"></i></div><div class="kart kid"><div class="kpic">${pic}</div><span class="sm">${rev ? "İngilizce nasıl söylenir?" : "Bu kelime ne demek?"}</span><span class="big" ${rev ? "" : 'lang="en"'}>${esc(rev ? tr(w) : w)}</span>${open ? `<span class="ans" ${rev ? 'lang="en"' : ""}>${esc(rev ? w : tr(w))}</span>` : ""}${open || !rev ? `<button class="snd" data-a="say" data-t="${esc(w)}">🔊 Dinle</button>` : ""}</div>${open ? '<div class="two"><button data-a="no">🙁 Bilemedim</button><button class="go" data-a="yes">😊 Bildim!</button></div>' : '<button class="tq" data-a="flip">🃏 Kartı çevir</button>'}</div>`;
+          app.innerHTML = `<div class="w n st kk"><div class="row"><h2>Kelime kartları</h2><span class="stars" aria-label="${done} yıldız">${"⭐".repeat(Math.min(done, 10))}${done > 10 ? " +" + (done - 10) : ""}</span></div><div class="prog"><i style="width:${done / tot * 100}%"></i></div><div class="kart kid"><div class="kpic">${pic}</div><span class="sm">${rev ? "İngilizce nasıl söylenir?" : "Bu kelime ne demek?"}</span><span class="big" ${rev ? "" : 'lang="en"'}>${esc(rev ? tr(w) : w)}</span>${open ? `<span class="ans" ${rev ? 'lang="en"' : ""}>${esc(rev ? w : tr(w))}</span>${vparts2(w)}` : ""}${open || !rev ? `<button class="snd" data-a="say" data-t="${esc(w)}">🔊 Dinle</button>` : ""}</div>${open ? '<div class="two"><button data-a="no">🙁 Bilemedim</button><button class="go" data-a="yes">😊 Bildim!</button></div>' : '<button class="tq" data-a="flip">🃏 Kartı çevir</button>'}</div>`;
           return;
         }
-        app.innerHTML = `<div class="w n st"><div class="row"><h2>Kartlar</h2><span class="s x">${done} / ${tot}</span></div><div class="prog"><i style="width:${done / tot * 100}%"></i></div><div class="kart"><span class="sm">${rev ? "İngilizcesini yüksek sesle söyle" : "Türkçesi ne?"}</span><span class="big" ${rev ? "" : 'lang="en"'}>${esc(rev ? tr(w) : w)}</span>${open ? `<span style="font-size:21px;font-weight:700" ${rev ? 'lang="en"' : ""}>${esc(rev ? w : tr(w))}</span>${e ? `<span lang="en">${esc(e)}</span>` : ""}` : ""}${open || !rev ? `<button class="snd" data-a="say" data-t="${esc(w)}">Sesli oku</button>` : ""}</div>${open ? '<div class="two"><button data-a="no">Bilemedim</button><button class="go" data-a="yes">Bildim</button></div>' : '<button class="tq" data-a="flip">Cevabı göster</button>'}</div>`;
+        app.innerHTML = `<div class="w n st"><div class="row"><h2>Kartlar</h2><span class="s x">${done} / ${tot}</span></div><div class="prog"><i style="width:${done / tot * 100}%"></i></div><div class="kart"><span class="sm">${rev ? "İngilizcesini yüksek sesle söyle" : "Türkçesi ne?"}</span><span class="big" ${rev ? "" : 'lang="en"'}>${esc(rev ? tr(w) : w)}</span>${open ? `<span style="font-size:21px;font-weight:700" ${rev ? 'lang="en"' : ""}>${esc(rev ? w : tr(w))}</span>${vparts2(w)}${e ? `<span lang="en">${esc(e)}</span>` : ""}` : ""}${open || !rev ? `<button class="snd" data-a="say" data-t="${esc(w)}">Sesli oku</button>` : ""}</div>${open ? '<div class="two"><button data-a="no">Bilemedim</button><button class="go" data-a="yes">Bildim</button></div>' : '<button class="tq" data-a="flip">Cevabı göster</button>'}</div>`;
       };
       kart.flip = () => {
         var _a;
@@ -1146,7 +1224,7 @@ window.PAKET={"s":[{"n":1,"en":"The First Land","tr":"İlk Toprak","src":"Altay 
       let i = 0;
       const draw = () => {
         const w = L[i];
-        app.innerHTML = w ? `<div class="w n st"><div class="row"><h2>Kelime taraması</h2><span class="s x">${L.length - i} kaldı</span></div><div class="prog"><i style="width:${i / L.length * 100}%"></i></div>${ob ? "<p><b>1. adım:</b> Bildiğin kelimeleri işaretle. Bütün kelimeleri bitirmek zorunda değilsin.</p>" : ""}<p class="s">Anlamını hemen söyleyebiliyorsan “Biliyorum” de. Bildiklerin kartlarda sorulmaz. İstediğin zaman bırakabilirsin.</p><div class="kart"><span class="big" lang="en">${esc(w)}</span>${all && K(w) ? `<span class="s sm">Şu an: ${K(w).s === "b" ? "biliyorum" : "kartlarda çalışıyorum"}</span>` : ""}<span id="tt" style="font-size:20px;font-weight:700" hidden>${esc(tr(w))}</span><span class="row" style="justify-content:center"><button class="snd" data-a="say" data-t="${esc(w)}">Sesli oku</button><button data-a="peek">Türkçesine bak</button></span></div><div class="two"><button data-a="sn">Bilmiyorum</button><button class="go" data-a="sy">Biliyorum</button></div><div class="row"><button class="txt" data-a="undo" ${hist.length ? "" : "hidden"}>Son cevabı geri al</button><button class="txt x" data-go="${ob ? "mit" : "ana"}">${ob ? "Yeter, mitolojimi seçeyim" : "Sonra devam ederim"}</button></div></div>` : `<div class="w n st"><h1>Tarama tamam</h1><p>${ob ? "" : PK[S.c.p][1] + ": "}${Object.keys(WD).filter((w2) => {
+        app.innerHTML = w ? `<div class="w n st"><div class="row"><h2>Kelime taraması</h2><span class="s x">${L.length - i} kaldı</span></div><div class="prog"><i style="width:${i / L.length * 100}%"></i></div>${ob ? "<p><b>1. adım:</b> Bildiğin kelimeleri işaretle. Bütün kelimeleri bitirmek zorunda değilsin.</p>" : ""}<p class="s">Anlamını hemen söyleyebiliyorsan “Biliyorum” de. Bildiklerin kartlarda sorulmaz. İstediğin zaman bırakabilirsin.</p><div class="kart"><span class="big" lang="en">${esc(w)}</span>${all && K(w) ? `<span class="s sm">Şu an: ${K(w).s === "b" ? "biliyorum" : "kartlarda çalışıyorum"}</span>` : ""}<span id="tt" style="font-size:20px;font-weight:700" hidden>${esc(tr(w))}${vparts2(w)}</span><span class="row" style="justify-content:center"><button class="snd" data-a="say" data-t="${esc(w)}">Sesli oku</button><button data-a="peek">Türkçesine bak</button></span></div><div class="two"><button data-a="sn">Bilmiyorum</button><button class="go" data-a="sy">Biliyorum</button></div><div class="row"><button class="txt" data-a="undo" ${hist.length ? "" : "hidden"}>Son cevabı geri al</button><button class="txt x" data-go="${ob ? "mit" : "ana"}">${ob ? "Yeter, mitolojimi seçeyim" : "Sonra devam ederim"}</button></div></div>` : `<div class="w n st"><h1>Tarama tamam</h1><p>${ob ? "" : PK[S.c.p][1] + ": "}${Object.keys(WD).filter((w2) => {
           var _a;
           return (ob || pk(WD[w2].n) === S.c.p) && ((_a = K(w2)) == null ? void 0 : _a.s) === "b";
         }).length} kelimeyi biliyorsun, ${Object.keys(WD).filter((w2) => (ob || pk(WD[w2].n) === S.c.p) && K(w2) && K(w2).s !== "b").length} kelime çalışacaksın.</p><div class="row"><button class="go" data-go="${ob ? "mit" : nextS() ? "h" + nextS().n : "ana"}">${ob ? "Mitolojimi seç" : "Okumaya geç"}</button>${hist.length ? '<button data-a="undo">Son cevabı geri al</button>' : ""}</div></div>`;
